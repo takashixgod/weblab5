@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Лабораторна робота 5 — Огляд помічників (піраміда)</title>
+
+  <!-- Локальні бібліотеки -->
+  <script src="./js/three.js"></script>
+  <script src="./js/OrbitControls.js"></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
+    }
+  </style>
+</head>
+<body>
+<script>
+  let renderer, scene, camera, controls;
+  let spotLight, spotHelper;
+
+  init();
+  animate();
+
+  function init() {
+    // Рендерер
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x111111);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    // Сцена
+    scene = new THREE.Scene();
+
+    // Камера
+    camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      1,
+      5000
+    );
+    camera.position.set(-1200, 600, 1600);
+    camera.lookAt(new THREE.Vector3(0, 0, 0));
+
+    // Керування камерою
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 100, 0);
+
+    // Підлога
+    const planeGeom = new THREE.PlaneGeometry(1200, 1200);
+    const planeMat  = new THREE.MeshLambertMaterial({ color: 0x9669FE });
+    const plane = new THREE.Mesh(planeGeom, planeMat);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = -20;
+    plane.receiveShadow = true;
+    scene.add(plane);
+
+    // === ОСВІТЛЕННЯ ===
+
+    // Направлене світло
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(400, 500, 300);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width  = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    // Напівсферичне світло
+    const hemiLight = new THREE.HemisphereLight(0x88aaff, 0x444444, 0.4);
+    hemiLight.position.set(0, 600, 0);
+    scene.add(hemiLight);
+
+    // Точкове світло
+    const pointLight = new THREE.PointLight(0xff8800, 0.8, 1000);
+    pointLight.position.set(-300, 250, -200);
+    pointLight.castShadow = true;
+    scene.add(pointLight);
+
+    // Прожектор
+    spotLight = new THREE.SpotLight(0xffffff, 1.0, 2000, Math.PI / 5, 0.2);
+    spotLight.position.set(0, 600, 600);
+    spotLight.castShadow = true;
+    spotLight.target.position.set(0, 0, 0);
+    scene.add(spotLight);
+    scene.add(spotLight.target);
+
+    // === МАТЕРІАЛ ТА ПІРАМІДИ ===
+
+    const pyramidGeom = new THREE.ConeGeometry(70, 140, 4); // піраміда
+    const pyramidMat1 = new THREE.MeshPhongMaterial({
+      color: 0x800080,      // фіолетовий
+      specular: 0x333333,
+      shininess: 40
+    });
+
+    const pyramidMat2 = new THREE.MeshLambertMaterial({
+      color: 0x8000ff,
+      transparent: true,
+      opacity: 0.7
+    });
+
+    const group = new THREE.Object3D();
+
+    const pyramid1 = new THREE.Mesh(pyramidGeom, pyramidMat1);
+    pyramid1.position.set(-150, 70, 150);
+    pyramid1.castShadow = true;
+    pyramid1.receiveShadow = true;
+    group.add(pyramid1);
+
+    const pyramid2 = new THREE.Mesh(pyramidGeom, pyramidMat2);
+    pyramid2.position.set(150, 70, -50);
+    pyramid2.castShadow = true;
+    pyramid2.receiveShadow = true;
+    group.add(pyramid2);
+
+    scene.add(group);
+
+    // === ПОМІЧНИКИ (Helpers) ===
+
+    // 1) AxisHelper — осі координат
+    const axisHelper = new THREE.AxisHelper(400);
+    scene.add(axisHelper);
+
+    // 2) BoxHelper — коробка навколо групи пірамід
+    const boxHelper = new THREE.BoxHelper(group, 0xffff00);
+    scene.add(boxHelper);
+
+    // 3) ArrowHelper — стрілка напрямку від (0,0,0) до направленого світла
+    const dir = dirLight.position.clone().normalize();
+    const origin = new THREE.Vector3(0, 0, 0);
+    const length = 400;
+    const arrowHelper = new THREE.ArrowHelper(dir, origin, length, 0xff0000);
+    scene.add(arrowHelper);
+
+    // 4) CameraHelper — для shadow-камери направленого світла
+    const camHelper = new THREE.CameraHelper(dirLight.shadow.camera);
+    scene.add(camHelper);
+
+    // 5) DirectionalLightHelper
+    const dirLightHelper = new THREE.DirectionalLightHelper(dirLight, 80);
+    scene.add(dirLightHelper);
+
+    // 6) HemisphereLightHelper
+    const hemiHelper = new THREE.HemisphereLightHelper(hemiLight, 80);
+    scene.add(hemiHelper);
+
+    // 7) PointLightHelper
+    const pointHelper = new THREE.PointLightHelper(pointLight, 20);
+    scene.add(pointHelper);
+
+    // 8) SpotLightHelper
+    spotHelper = new THREE.SpotLightHelper(spotLight);
+    scene.add(spotHelper);
+
+    // Обробка зміни розміру вікна
+    window.addEventListener('resize', onWindowResize, false);
+  }
+
+  function onWindowResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    // Легка анімація прожектора, щоб було видно роботу SpotLightHelper
+    const t = Date.now() * 0.001;
+    spotLight.position.x = Math.sin(t) * 400;
+    spotLight.position.z = Math.cos(t) * 400;
+
+    if (spotHelper) {
+      spotHelper.update(); // важливо оновлювати SpotLightHelper
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+</script>
+</body>
+</html>
